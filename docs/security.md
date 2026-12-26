@@ -28,6 +28,8 @@
 ## 3. GitHub Secrets & CI Policy
 
 - Ordinary CI workflows (`.github/workflows/ci.yml`) **never** receive `GEMINI_API_KEY` and run 100% offline with mocked clients.
+- Least-privilege token scope: `permissions: contents: read` with `GITLEAKS_ENABLE_COMMENTS: "false"`, `GITLEAKS_ENABLE_SUMMARY: "false"`, and `GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"` (no `pull-requests: write` required).
+- `.gitignore` defaults to ignoring `metadata/*` except `metadata/README.md` and `metadata/videos.example.csv`.
 - Never use `pull_request_target` with untrusted code, never use `secrets: inherit`, and never echo environment variables in CI.
 - Third-party GitHub Actions are pinned to full-length verified commit SHAs.
 

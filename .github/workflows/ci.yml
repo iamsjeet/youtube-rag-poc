@@ -114,11 +114,12 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
           GITLEAKS_ENABLE_SUMMARY: "false"
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
   package-verify:
-    name: Clean Source Archive Verification
+    name: Clean Source Archive Verification (Windows)
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -129,3 +130,47 @@ jobs:
       - name: Build and verify allowlisted source ZIP
         shell: pwsh
         run: ./scripts/package_poc.ps1 -OutputZip (Join-Path $env:RUNNER_TEMP "youtube-rag-poc-source.zip")
+
+      - name: Upload clean source archive for POSIX verification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clean-source-archive
+          path: ${{ runner.temp }}/youtube-rag-poc-source.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  package-extract-ubuntu:
+    name: Clean Source Archive POSIX Extraction (Ubuntu)
+    needs: package-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download clean source archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clean-source-archive
+          path: ${{ runner.temp }}/archive
+
+      - name: Verify POSIX ZIP entry names and directory extraction
+        run: |
+          python3 - <<'PY'
+          import pathlib, tempfile, zipfile
+          zpath = pathlib.Path("${{ runner.temp }}/archive/youtube-rag-poc-source.zip")
+          with zipfile.ZipFile(zpath) as zf:
+              names = zf.namelist()
+              assert len(names) == 55, f"Expected 55 files, got {len(names)}"
+              assert not any("\\" in n for n in names), "Found backslash in ZIP entry name"
+              for req in ("src/vector_store.py", "docs/security.md", ".github/workflows/ci.yml", "metadata/README.md", "metadata/videos.example.csv"):
+                  assert req in names, f"Missing expected entry: {req}"
+              for bad in (".env", ".env.txt", "vector_db", "backups", "transcripts", "chunks", "reports", ".venv"):
+                  bad_hits = [n for n in names if n == bad or n.startswith(bad + "/")]
+                  assert not bad_hits, f"Forbidden entries: {bad_hits}"
+              with tempfile.TemporaryDirectory() as td:
+                  zf.extractall(td)
+                  root = pathlib.Path(td)
+                  for d in ("src", "tests", "docs", ".github"):
+                      assert (root / d).is_dir(), f"Expected directory after extract: {d}"
+                  assert (root / "src" / "vector_store.py").is_file()
+                  assert (root / "docs" / "security.md").is_file()
+                  assert (root / ".github" / "workflows" / "ci.yml").is_file()
+          print("PASS: POSIX ZIP entries and extracted directory hierarchy verified (55 files).")
+          PY

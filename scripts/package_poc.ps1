@@ -11,6 +11,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $PocRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -150,7 +151,26 @@ try {
     if (Test-Path $OutPath) {
         Remove-Item -Path $OutPath -Force
     }
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($TempStage, $OutPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    # Explicitly create entries using POSIX forward slashes (never Windows backslashes).
+    $StagedFiles = Get-ChildItem -Path $TempStage -Recurse -File -Force | Sort-Object FullName
+    $WriteZip = [System.IO.Compression.ZipFile]::Open($OutPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($SF in $StagedFiles) {
+            $EntryRel = $SF.FullName.Substring($TempStage.Length).TrimStart("\", "/").Replace("\", "/")
+            if ($EntryRel.Contains("\") -or $EntryRel.StartsWith("/") -or $EntryRel.Contains("..")) {
+                throw "Refusing unsafe ZIP entry path: $EntryRel"
+            }
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $WriteZip,
+                $SF.FullName,
+                $EntryRel,
+                [System.IO.Compression.CompressionLevel]::Optimal
+            ) | Out-Null
+        }
+    }
+    finally {
+        $WriteZip.Dispose()
+    }
 
     # Programmatic inspection of every single ZIP archive entry
     $Zip = [System.IO.Compression.ZipFile]::OpenRead($OutPath)
@@ -159,7 +179,16 @@ try {
         $EntryCount = $Zip.Entries.Count
         foreach ($Entry in $Zip.Entries) {
             if ([string]::IsNullOrEmpty($Entry.Name)) { continue }
-            $NormEntry = $Entry.FullName.Replace("\", "/")
+            $RawEntry = $Entry.FullName
+            if ($RawEntry.Contains("\")) {
+                $Violations.Add("Backslash in ZIP entry name (breaks POSIX extraction): $RawEntry")
+                continue
+            }
+            if ($RawEntry.StartsWith("/") -or $RawEntry.Contains("..")) {
+                $Violations.Add("Unsafe ZIP entry path: $RawEntry")
+                continue
+            }
+            $NormEntry = $RawEntry
             if (-not (Test-IsAllowlistedPath $NormEntry)) {
                 $Violations.Add("Non-allowlisted archive entry: $NormEntry")
                 continue

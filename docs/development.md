@@ -40,7 +40,7 @@ gitleaks git --redact .
 
 ## 4. Clean Source Packaging
 
-`scripts/package_poc.ps1` uses a **fail-closed explicit allowlist** — only approved source, tests, docs, CI config, lockfile, and example templates are copied into the ZIP archive. Generated corpora, databases, backups, reports, and `.env*` files (except `.env.example`) are excluded by construction.
+`scripts/package_poc.ps1` uses a **fail-closed explicit allowlist** and writes ZIP entries strictly with POSIX forward slashes (`/`) so archives extract identically on Windows, Linux, and macOS. Generated corpora, databases, backups, reports, unapproved `metadata/` files, and `.env*` files (except `.env.example`) are excluded by construction. CI uploads the Windows-built archive and verifies POSIX extraction on Ubuntu.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package_poc.ps1
