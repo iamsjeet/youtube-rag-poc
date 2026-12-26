@@ -120,34 +120,50 @@ def _read_lock_record(lock_path: Path) -> tuple[str | None, dict[str, Any]]:
 
 
 def _release_if_owner(path: Path, expected_token: str) -> bool:
-    """Remove `path` ONLY if its current stored ownership token matches `expected_token`."""
-    raw, meta = _read_lock_record(path)
-    if raw is None or meta.get("unreadable"):
-        return False
-    if meta.get("token") != expected_token:
-        return False
-    # Re-verify token immediately before unlink via unique quarantine move on same dir
-    try:
-        quarantine = path.parent / f".{path.name}.rel.{uuid.uuid4().hex}"
-        raw_check, meta_check = _read_lock_record(path)
-        if raw_check is None or meta_check.get("token") != expected_token:
+    """Remove `path` ONLY if its current stored ownership token matches `expected_token`.
+
+    Retries briefly on Windows PermissionError/OSError caused when a waiting
+    process concurrently opens `path` to inspect lock metadata.
+    """
+    for attempt in range(40):
+        raw, meta = _read_lock_record(path)
+        if raw is None:
             return False
-        os.replace(str(path), str(quarantine))
-        # Verify the moved file really belonged to us; if another file got swapped in, put it back!
-        _, q_meta = _read_lock_record(quarantine)
-        if q_meta.get("token") != expected_token:
+        if meta.get("unreadable"):
+            time.sleep(0.01)
+            continue
+        if meta.get("token") != expected_token:
+            return False
+        quarantine = path.parent / f".{path.name}.rel.{uuid.uuid4().hex}"
+        try:
+            raw_check, meta_check = _read_lock_record(path)
+            if raw_check is None:
+                return False
+            if meta_check.get("unreadable"):
+                time.sleep(0.01)
+                continue
+            if meta_check.get("token") != expected_token:
+                return False
+            os.replace(str(path), str(quarantine))
+            _, q_meta = _read_lock_record(quarantine)
+            if q_meta.get("token") != expected_token:
+                try:
+                    if not path.exists():
+                        os.replace(str(quarantine), str(path))
+                except OSError:
+                    pass
+                return False
+            quarantine.unlink(missing_ok=True)
+            return True
+        except FileNotFoundError:
+            return False
+        except OSError:
             try:
-                if not path.exists():
-                    os.replace(str(quarantine), str(path))
+                quarantine.unlink(missing_ok=True)
             except OSError:
                 pass
-            return False
-        quarantine.unlink(missing_ok=True)
-        return True
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return False
+            time.sleep(0.01)
+    return False
 
 
 def _create_lock_file(path: Path, owner_meta: dict[str, Any]) -> bool:
