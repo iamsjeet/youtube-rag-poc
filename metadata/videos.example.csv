@@ -1,0 +1,3 @@
+video_id,canonical_url,title,channel_name,declared_audio_language,manual_caption_languages,auto_caption_languages_count,duration_hms
+EXAMPLEDOC1,https://www.youtube.com/watch?v=EXAMPLEDOC1,Sample English Travel Guide,Example Travel Channel,en,en,1,12:30
+EXAMPLEDOC2,https://www.youtube.com/watch?v=EXAMPLEDOC2,Sample Hindi Travel Vlog,Example Creator Channel,hi,hi,2,18:45

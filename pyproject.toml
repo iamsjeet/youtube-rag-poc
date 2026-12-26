@@ -1,0 +1,35 @@
+[project]
+name = "youtube-rag-poc"
+version = "0.1.0"
+description = "Isolated YouTube Travel RAG POC for Tripzy"
+requires-python = ">=3.11"
+dependencies = [
+    "google-genai>=3.12.0",
+    "markitdown[youtube-transcription]>=0.1.10",
+    "numpy>=2.0.0",
+    "python-dotenv>=1.2.5",
+    "yt-dlp>=2025.1.0",
+]
+
+[project.optional-dependencies]
+# Optional legacy ChromaDB backend (blocked by Windows App Control on some hosts).
+# Do NOT enable in untrusted/networked deployments until upstream CVEs in
+# chromadb (1.5.9) and transitive orjson (3.13.0) are patched — see docs/security.md.
+chromadb = [
+    "chromadb>=1.5.9",
+]
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.9.0",
+    "pytest>=8.0.0",
+    "ruff>=0.11.0",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]

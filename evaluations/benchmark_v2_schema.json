@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tripzy YouTube Travel RAG Evaluation Benchmark v2",
+  "description": "Extensible human-reviewable evaluation dataset schema. Do NOT fabricate ground-truth relevance labels or mark AI-generated answers as human-verified.",
+  "type": "object",
+  "required": [
+    "benchmark_version",
+    "created_at",
+    "corpus_snapshot",
+    "cases"
+  ],
+  "properties": {
+    "benchmark_version": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "corpus_snapshot": {
+      "type": "object",
+      "required": ["collection_name", "vector_count", "embedding_model", "embedding_dim"],
+      "properties": {
+        "collection_name": { "type": "string" },
+        "vector_count": { "type": "integer", "minimum": 0 },
+        "embedding_model": { "type": "string" },
+        "embedding_dim": { "type": "integer", "minimum": 1 },
+        "embedding_config_version": { "type": "string" }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "language", "in_corpus", "question", "review_status"],
+        "properties": {
+          "id": { "type": "string" },
+          "category": {
+            "type": "string",
+            "enum": [
+              "direct_single_video",
+              "multi_chunk_synthesis",
+              "multi_video_comparison",
+              "hindi_devanagari",
+              "hinglish",
+              "cross_lingual",
+              "out_of_corpus",
+              "ambiguous_query",
+              "conflicting_evidence",
+              "missing_timestamp",
+              "prompt_injection_adversarial",
+              "source_update_regression"
+            ]
+          },
+          "language": { "type": "string", "enum": ["en", "hi", "hinglish", "mixed"] },
+          "in_corpus": { "type": "boolean" },
+          "question": { "type": "string" },
+          "expected_relevant_video_ids": { "type": "array", "items": { "type": "string" } },
+          "expected_relevant_chunk_ids": { "type": "array", "items": { "type": "string" } },
+          "graded_relevance": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 3 }
+          },
+          "expected_behavior": { "type": "string" },
+          "expected_evidence_status": {
+            "type": "string",
+            "enum": ["supported", "partial", "insufficient_evidence", "conflicting_evidence"]
+          },
+          "reference_notes_human": { "type": ["string", "null"] },
+          "review_status": {
+            "type": "string",
+            "enum": ["draft_needs_human_labels", "human_labelled", "human_audited"]
+          },
+          "reviewer": { "type": ["string", "null"] },
+          "reviewed_at": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}
